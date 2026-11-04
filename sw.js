@@ -1,6 +1,6 @@
 // Offline cache for 学中文 SRS.
 // CACHE_VERSION must equal APP_VERSION in index.html. Bump BOTH on every update.
-const CACHE_VERSION = 1;
+const CACHE_VERSION = '1.1';
 const CACHE = 'msrs-v' + CACHE_VERSION;
 const RUNTIME = 'msrs-runtime'; // Firebase SDK files, so the app starts offline
 const SHELL = ['./', 'index.html', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
@@ -53,6 +53,18 @@ async function cacheFirst(request, cacheName) {
   return res;
 }
 
+// Font stylesheet: network first (it varies by browser), cached copy when offline.
+async function fontCss(request) {
+  const cache = await caches.open(RUNTIME);
+  try {
+    const res = await fetch(request);
+    if (res && (res.ok || res.type === 'opaque')) cache.put(request, res.clone());
+    return res;
+  } catch (e) {
+    return (await cache.match(request)) || Response.error();
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -67,6 +79,10 @@ self.addEventListener('fetch', (event) => {
   }
   if (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) {
     event.respondWith(cacheFirst(req, RUNTIME));
+  } else if (url.hostname === 'fonts.gstatic.com') {
+    event.respondWith(cacheFirst(req, RUNTIME)); // font files never change at a given URL
+  } else if (url.hostname === 'fonts.googleapis.com') {
+    event.respondWith(fontCss(req));
   }
   // Everything else (Firebase database / auth traffic) goes straight to the network.
 });
