@@ -1,6 +1,6 @@
-// Offline cache for 学中文 SRS.
+﻿// Offline cache for å­¦ä¸­æ–‡ SRS.
 // CACHE_VERSION must equal APP_VERSION in index.html. Bump BOTH on every update.
-const CACHE_VERSION = '1.1';
+const CACHE_VERSION = '1.2';
 const CACHE = 'msrs-v' + CACHE_VERSION;
 const RUNTIME = 'msrs-runtime'; // Firebase SDK files, so the app starts offline
 const SHELL = ['./', 'index.html', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
@@ -8,7 +8,7 @@ const SDK = 'https://www.gstatic.com/firebasejs/10.14.1/'; // keep in step with 
 const SDK_FILES = ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-database-compat.js'].map((f) => SDK + f);
 
 self.addEventListener('install', (event) => {
-  // No automatic skipWaiting: the page shows "New version – tap to reload" instead.
+  // No automatic skipWaiting: the page shows "New version â€“ tap to reload" instead.
   event.waitUntil(Promise.all([
     caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))),
     // Best effort: keep the sync library offline too (the app still works without it).

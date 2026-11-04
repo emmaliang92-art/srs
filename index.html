@@ -4,8 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>学中文 SRS</title>
-  <meta name="theme-color" content="#f6f3ff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0e0a1c" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f3ff">
+  <script>
+    // Theme before first paint: msrs:theme = auto | light | dark (per device, not synced)
+    (function () {
+      var pref = 'auto';
+      try { pref = localStorage.getItem('msrs:theme') || 'auto'; } catch (e) {}
+      var mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
+      window.msrsApplyTheme = function (p) {
+        if (p) pref = p;
+        var dark = pref === 'dark' || (pref !== 'light' && !!(mq && mq.matches));
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        var m = document.querySelector('meta[name=theme-color]');
+        if (m) m.content = dark ? '#0e0a1c' : '#f6f3ff';
+      };
+      window.msrsApplyTheme();
+      if (mq) {
+        var onChange = function () { if (pref === 'auto') window.msrsApplyTheme(); };
+        if (mq.addEventListener) mq.addEventListener('change', onChange); else if (mq.addListener) mq.addListener(onChange);
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
@@ -53,8 +72,9 @@
   --cjk: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", sans-serif;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+/* Dark theme: <html data-theme="dark"> is set by the head script (Settings → Display → Theme;
+   "Auto" follows the device). */
+:root[data-theme="dark"] {
     --bg: #0e0a1c;
     --bg-blob-1: rgba(124, 58, 237, .30);
     --bg-blob-2: rgba(236, 72, 153, .18);
@@ -80,7 +100,6 @@
     --t4: #c084fc;
     --t5: #a1a1aa;
     color-scheme: dark;
-  }
 }
 
 * { box-sizing: border-box; }
@@ -154,7 +173,7 @@ main { max-width: 680px; margin: 0 auto; padding: 18px 16px 120px; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .warn { background: #fff7db; color: #6b4e00; border: 1px solid #f6dc8b; border-radius: var(--r-sm); padding: 10px 14px; margin-bottom: 12px; }
-@media (prefers-color-scheme: dark) { .warn { background: #33290f; color: #f6dfa0; border-color: #5c4b1c; } }
+:root[data-theme="dark"] .warn { background: #33290f; color: #f6dfa0; border-color: #5c4b1c; }
 .err { color: var(--again); font-size: 14px; }
 .back { display: inline-block; margin-bottom: 10px; text-decoration: none; font-weight: 600; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 18px 0; }
@@ -189,6 +208,8 @@ button:disabled { opacity: .45; cursor: default; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
 .chip { background: var(--soft); border-color: var(--line); min-height: 36px; padding: 6px 16px; }
 .chip:hover { border-color: var(--accent); }
+.field-label { font-weight: 600; margin-top: 4px; }
+.chip.on { background: var(--grad); color: var(--accent-ink); border-color: transparent; }
 
 .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--soft); color: var(--muted); vertical-align: middle; }
 .badge.new { color: var(--c-new); background: color-mix(in srgb, var(--c-new) 14%, transparent); }
@@ -789,8 +810,12 @@ legend { font-size: 14px; font-weight: 700; padding: 0 6px; }
 // =====================================================================================
 // APP_VERSION must equal CACHE_VERSION in sw.js. Bump BOTH on every update,
 // and add a CHANGELOG entry (newest first) — it feeds Settings → Version and the "what's new" pop-up.
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 const CHANGELOG = [
+  { v: '1.2', date: '2026-11-04', title: 'Light or dark, your call 🌗', items: [
+    'New Theme switch in Settings → Display: Auto, Light or Dark',
+    'Auto keeps following your phone or computer; your choice is remembered on each device',
+  ] },
   { v: '1.1', date: '2026-11-04', title: 'Glow-up ✨', items: [
     'Brand-new look: lilac + pink gradients, rounder cards and buttons, and a matching dark mode',
     'Proper computer layout: home, settings and stats now spread into columns instead of one skinny strip',
@@ -823,6 +848,7 @@ const HIST_MAX = 300;      // review history entries kept per card
 const K = {
   data: 'msrs:data', dirty: 'msrs:dirty', device: 'msrs:device', sync: 'msrs:sync',
   lastSync: 'msrs:lastSync', bkIndex: 'msrs:backups', bk: 'msrs:bk:', seen: 'msrs:seenVersion',
+  theme: 'msrs:theme',
 };
 
 // ===================================================================== pinyin helpers
@@ -2168,6 +2194,9 @@ function settingsView() {
   }).join('')}
     </section>
     <section class="panel"><h2>Display</h2>
+      <div class="field-label">Theme <span class="muted small">(this device)</span></div>
+      <div class="chips" role="group" aria-label="Theme">${[['auto', 'Auto'], ['light', '☀️ Light'], ['dark', '🌙 Dark']].map(([v, l]) => `<button type="button" class="chip${themePref() === v ? ' on' : ''}" data-theme-set="${v}" aria-pressed="${themePref() === v}">${l}</button>`).join('')}</div>
+      <span class="hint">Auto follows your phone or computer's light/dark setting.</span>
       <label class="check"><input type="checkbox" name="toneColours" ${s.toneColours ? 'checked' : ''}> Colour characters by tone
         <span class="tone-key"><span class="t1">1</span> <span class="t2">2</span> <span class="t3">3</span> <span class="t4">4</span> <span class="t5">neutral</span></span></label>
       <label>Pinyin <select name="pinyinMode">${[['tap', 'Tap to reveal'], ['always', 'Always show'], ['never', 'Never show']].map(([v, l]) => `<option value="${v}" ${s.pinyinMode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -2200,6 +2229,14 @@ function settingsView() {
     } catch (err) { alert(err.message); }
   });
   showSwVersion();
+}
+// Theme is per device (localStorage only, never synced); the head script in shell.html applies it.
+function themePref() {
+  try { const p = localStorage.getItem(K.theme); return ['light', 'dark'].includes(p) ? p : 'auto'; } catch (e) { return 'auto'; }
+}
+function setThemePref(p) {
+  try { if (p === 'auto') localStorage.removeItem(K.theme); else localStorage.setItem(K.theme, p); } catch (e) { /* private mode */ }
+  if (window.msrsApplyTheme) window.msrsApplyTheme(p);
 }
 function saveSettingsForm() {
   const f = new FormData(document.getElementById('settings'));
@@ -2264,6 +2301,13 @@ document.addEventListener('click', async (e) => {
   if (d.reveal !== undefined) { t.hidden = true; t.nextElementSibling.hidden = false; }
   else if (d.go) go(d.go);
   else if (d.whatsnew !== undefined) showWhatsNew(null);
+  else if (d.themeSet) {
+    setThemePref(d.themeSet);
+    t.parentElement.querySelectorAll('[data-theme-set]').forEach((b) => {
+      const on = b.dataset.themeSet === d.themeSet;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    });
+  }
   else if (d.say) speak(d.say);
   else if (d.show !== undefined) reveal();
   else if (d.grade) grade(Number(d.grade));
