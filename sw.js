@@ -1,6 +1,6 @@
 ﻿// Offline cache for å­¦ä¸­æ–‡ SRS.
 // CACHE_VERSION must equal APP_VERSION in index.html. Bump BOTH on every update.
-const CACHE_VERSION = '1.2';
+const CACHE_VERSION = '1.3';
 const CACHE = 'msrs-v' + CACHE_VERSION;
 const RUNTIME = 'msrs-runtime'; // Firebase SDK files, so the app starts offline
 const SHELL = ['./', 'index.html', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
